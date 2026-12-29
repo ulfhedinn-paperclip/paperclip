@@ -5,6 +5,7 @@ import type { ConversationTaskHandoff, IssueSummary } from "@paperclipai/shared"
 import type { SuggestTasksInteraction } from "@/lib/issue-thread-interactions";
 import { issueSummaryBatchQuery } from "@/lib/issue-summary-batch-query";
 import { Link } from "@/lib/router";
+import { AgentAvatar, type AvatarAgent } from "@/components/AgentAvatar";
 import { StatusIcon } from "@/components/StatusIcon";
 import { useTaskPanelPeek } from "@/context/TaskPanelPeekContext";
 import { CoordinatorRelativeTime } from "./CoordinatorRelativeTime";
@@ -124,13 +125,15 @@ export function CoordinatorTaskMotion({
 /** A server-confirmed task identity as a card row or compact list item. An
  * accepted suggestion settles into the card variant, and the conversation's
  * Tasks tab lists the compact borderless variant. */
-export function CoordinatorCreatedTaskLink({ task, createdAt, variant = "card" }: {
+export function CoordinatorCreatedTaskLink({ task, createdAt, variant = "card", assigneeAgent }: {
   createdAt?: Date | string | null;
   variant?: "card" | "list";
-  task: Pick<ConversationTaskHandoff, "issueId" | "identifier" | "title"> & { status?: ConversationTaskHandoff["status"]; groupReason?: string }
+  assigneeAgent?: AvatarAgent | null;
+  task: Pick<ConversationTaskHandoff, "issueId" | "identifier" | "title"> & { status?: ConversationTaskHandoff["status"]; groupReason?: string; assigneeAgentId?: string | null }
     & Partial<Pick<IssueSummary, "displayStatus" | "externalConversationState" | "blockerAttention">>;
 }) {
   const OpenIcon = useTaskPanelPeek()?.opensOnClick ? ChevronRight : ArrowUpRight;
+  const assigneeLabel = assigneeAgent?.name?.trim() || "Agent";
   return <Link
     to={`/issues/${task.identifier ?? task.issueId}`}
     className={cn("coordinator-created-task", variant === "list" && "coordinator-created-task-list")}
@@ -140,6 +143,16 @@ export function CoordinatorCreatedTaskLink({ task, createdAt, variant = "card" }
       <span className={cn("block truncate text-sm font-medium", ANALYTICS_WORK_CONTENT_CLASS)}>{task.title}</span>
       <span className="block truncate text-xs text-muted-foreground"><span className="font-mono">{task.identifier ?? task.issueId}</span> · {task.groupReason ?? "Created"}</span>
     </span>
+    {assigneeAgent ? (
+      <span
+        data-slot="task-assignee-indicator"
+        title={`Assigned to ${assigneeLabel}`}
+        className="inline-flex max-w-24 shrink-0 items-center gap-1 text-(length:--text-micro) text-muted-foreground"
+      >
+        <AgentAvatar agent={assigneeAgent} size={20} label={`Assigned to ${assigneeLabel}`} />
+        {assigneeAgent.name ? <span className="truncate">{assigneeAgent.name}</span> : null}
+      </span>
+    ) : null}
     {createdAt ? <CoordinatorRelativeTime value={createdAt} className="shrink-0 text-xs text-muted-foreground" /> : null}
     <OpenIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   </Link>;

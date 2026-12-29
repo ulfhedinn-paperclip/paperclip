@@ -4,11 +4,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConversationTaskHandoff } from "@paperclipai/shared";
+import type { Agent, CompactIssue, ConversationTaskHandoff } from "@paperclipai/shared";
 import { MemoryRouter } from "@/lib/router";
 import { TaskPanelPeekContext } from "@/context/TaskPanelPeekContext";
 import { ToastProvider } from "@/context/ToastContext";
-import { CoordinatorConversationTasksPanel } from "./CoordinatorConversationTasksPanel";
+import {
+  CoordinatorConversationTasksPanel,
+  CoordinatorProjectTasksPanel,
+} from "./CoordinatorConversationTasksPanel";
 import { CoordinatorCreatedTaskLink } from "./CoordinatorTaskCommitment";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,10 +83,79 @@ vi.mock("./CoordinatorChatTaskHandoffs", () => ({
   }),
 }));
 
+const mockAgents: Agent[] = [
+  {
+    id: "agent-1",
+    companyId: "company-1",
+    name: "Antigravity",
+    urlKey: "antigravity",
+    role: "engineer",
+    title: "Staff Engineer",
+    status: "idle",
+    adapterType: "process",
+    adapterConfig: {},
+    runtimeConfig: {},
+  } as Agent,
+  {
+    id: "agent-2",
+    companyId: "company-1",
+    name: "Mayer",
+    urlKey: "mayer",
+    role: "general",
+    title: "Chief of Staff",
+    status: "idle",
+    adapterType: "process",
+    adapterConfig: {},
+    runtimeConfig: {},
+  } as Agent,
+];
+
+const mockProjectTasks: CompactIssue[] = [
+  {
+    id: "proj-task-1",
+    companyId: "company-1",
+    projectId: "project-1",
+    identifier: "PAP-201",
+    title: "Ship project chat toggle",
+    status: "in_progress",
+    priority: "medium",
+    assigneeAgentId: "agent-1",
+    assigneeUserId: null,
+    executionRunId: "run-1",
+    checkoutRunId: null,
+    startedAt: "2026-12-28T11:00:00.000Z",
+    createdAt: "2026-12-28T10:00:00.000Z",
+    updatedAt: "2026-12-28T12:00:00.000Z",
+  } as unknown as CompactIssue,
+  {
+    id: "proj-task-2",
+    companyId: "company-1",
+    projectId: "project-1",
+    identifier: "PAP-202",
+    title: "Audit right sidebar agent indicator",
+    status: "in_review",
+    priority: "medium",
+    assigneeAgentId: "agent-2",
+    assigneeUserId: null,
+    executionRunId: null,
+    checkoutRunId: null,
+    startedAt: "2026-12-28T09:00:00.000Z",
+    createdAt: "2026-12-28T08:00:00.000Z",
+    updatedAt: "2026-12-28T11:00:00.000Z",
+  } as unknown as CompactIssue,
+];
+
+vi.mock("@/api/agents", () => ({
+  agentsApi: {
+    list: vi.fn(async () => mockAgents),
+  },
+}));
+
 vi.mock("@/api/issues", () => ({
   issuesApi: {
     chatSettings: vi.fn().mockResolvedValue({ updateLevel: "results", updateNote: null }),
     updateChatSettings: vi.fn(),
+    listCompact: vi.fn(async () => mockProjectTasks),
   },
 }));
 
@@ -249,5 +321,37 @@ describe("CoordinatorConversationTasksPanel", () => {
     const link = container.querySelector<HTMLAnchorElement>("a.coordinator-created-task");
     expect(link).not.toBeNull();
     expect(link!.classList.contains("coordinator-created-task-list")).toBe(false);
+  });
+
+  it("renders the assigned agent indicator on right-sidebar task links", async () => {
+    await render(
+      <CoordinatorCreatedTaskLink
+        task={mockHandoffs[1]!}
+        assigneeAgent={mockAgents[0]}
+        variant="list"
+      />,
+    );
+    const indicator = container.querySelector<HTMLElement>('[data-slot="task-assignee-indicator"]');
+    expect(indicator).not.toBeNull();
+    expect(indicator?.getAttribute("title")).toBe("Assigned to Antigravity");
+    expect(indicator?.textContent).toContain("Antigravity");
+    expect(indicator?.querySelector('[data-slot="agent-avatar"]')).not.toBeNull();
+  });
+
+  it("renders project-scoped tasks grouped with assigned agent indicators in CoordinatorProjectTasksPanel", async () => {
+    await render(
+      <CoordinatorProjectTasksPanel
+        companyId="company-1"
+        projectId="project-1"
+        conversationIssueId="chat-1"
+      />,
+    );
+
+    await vi.waitFor(() => {
+      const taskOne = container.querySelector<HTMLAnchorElement>('a[href="/PAP/issues/PAP-201"]');
+      const taskTwo = container.querySelector<HTMLAnchorElement>('a[href="/PAP/issues/PAP-202"]');
+      expect(taskOne?.querySelector('[data-slot="task-assignee-indicator"]')?.textContent).toContain("Antigravity");
+      expect(taskTwo?.querySelector('[data-slot="task-assignee-indicator"]')?.textContent).toContain("Mayer");
+    });
   });
 });

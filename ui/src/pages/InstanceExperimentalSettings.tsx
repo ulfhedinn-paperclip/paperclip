@@ -29,6 +29,7 @@ import { ClassicWorkspaceSetting } from "@/components/ClassicWorkspaceSetting";
 import { ExperimentalDecChatLayoutSetting } from "@/components/ExperimentalDecChatLayoutSetting";
 import { ExperimentalMinichatSetting } from "@/components/ExperimentalMinichatSetting";
 import { ExperimentalPinnedAgentGridSetting } from "@/components/ExperimentalPinnedAgentGridSetting";
+import { ExperimentalProjectBasedChatsSetting } from "@/components/ExperimentalProjectBasedChatsSetting";
 import { describeError } from "@/api/errors";
 
 type WorktreeRunExecutionDisplayState =
@@ -226,6 +227,7 @@ export function InstanceExperimentalSettings() {
       <ExperimentalDecChatLayoutSetting />
       <ExperimentalMinichatSetting />
       <ExperimentalPinnedAgentGridSetting />
+      <ExperimentalProjectBasedChatsSetting />
     </>
   );
 

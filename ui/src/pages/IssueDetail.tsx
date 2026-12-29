@@ -3708,6 +3708,8 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
   conversation?: {
     agent: Agent; issue: Issue | null; userId?: string | null; ensureIssue: () => Promise<Issue>;
     onReady?: () => void;
+    projectId?: string | null;
+    suppressBreadcrumbs?: boolean;
   };
   embeddedPanel?: EmbeddedTaskPanelHost;
 }) {
@@ -7001,6 +7003,7 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
   useLayoutEffect(() => {
     if (isEmbeddedPanel) return;
     if (isAgentChatRoute) {
+      if (conversation?.suppressBreadcrumbs) return;
       setBreadcrumbs([
         {
           label: "Chat",
@@ -7037,6 +7040,7 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
   }, [
     isEmbeddedPanel,
     isAgentChatRoute,
+    conversation?.suppressBreadcrumbs,
     conversationAgentName,
     coordinatorWorkspaceEnabled,
     breadcrumbTitle,
@@ -7392,6 +7396,7 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
           <LazyAgentChatDraftTasksPanel
             companyId={conversation.agent.companyId}
             agentId={conversation.agent.id}
+            projectId={conversation.projectId}
             conversationScoped={coordinatorWorkspaceEnabled}
           />
         </Suspense>,
@@ -7452,6 +7457,7 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
           <Suspense fallback={null}>
           <LazyTaskSidePanel
             documentEditor={taskDocumentEditor}
+            projectId={conversation?.projectId}
             pluginPanels={pluginPanels}
             pluginPanelsLoading={pluginPanelsLoading}
             openedPluginPanelKeys={openedPluginPanelKeys.current}
@@ -7538,6 +7544,7 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
     documentDeepLink,
     taskInterfaceSettingsLoaded,
     taskChatShellEnabled,
+    conversation?.projectId,
     taskDocumentEditor,
     currentUserId,
     coordinatorWorkspaceEnabled,
@@ -10566,6 +10573,7 @@ export function TaskDetailSurface({ conversation, tasksTab, embeddedPanel }: {
                   <Suspense fallback={null}>
                   <LazyTaskSidePanel
                     documentEditor={taskDocumentEditor}
+                    projectId={conversation?.projectId}
                     pluginPanels={pluginPanels}
                     pluginPanelsLoading={pluginPanelsLoading}
                     openedPluginPanelKeys={openedPluginPanelKeys.current}

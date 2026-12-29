@@ -1459,6 +1459,7 @@ export interface ConversationTaskHandoff {
   identifier: string | null;
   title: string;
   status: IssueStatus;
+  assigneeAgentId?: string | null;
   createdAt: string;
   /** Durable creation provenance; null for older or human-created handoffs. */
   sourceRunId: string | null;
