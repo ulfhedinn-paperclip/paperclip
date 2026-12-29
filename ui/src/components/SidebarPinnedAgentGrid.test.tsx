@@ -14,6 +14,7 @@ import {
   SidebarPinnedAgentGrid,
   buildPinnedAgentGridItems,
   mergeReorderedAgentPinKeys,
+  shouldShowPinnedAgentGridAddTile,
 } from "./SidebarPinnedAgentGrid";
 
 vi.mock("@/context/CompanyContext", () => ({
@@ -192,7 +193,8 @@ describe("SidebarPinnedAgentGrid", () => {
     expect(container.querySelector('[aria-label="Codie is working"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Speko is paused"]')).not.toBeNull();
     expect(container.querySelector('[data-slot="sidebar-group-label"]')).toBeNull();
-    expect(container.querySelector('[data-slot="pin-agent-tile"]')).not.toBeNull();
+    // 3 visible agents fill a complete 3-column row, so the Add tile is omitted.
+    expect(container.querySelector('[data-slot="pin-agent-tile"]')).toBeNull();
 
     const unpinButton = container.querySelector<HTMLButtonElement>('button[aria-label="Unpin Mayer"]');
     expect(unpinButton).not.toBeNull();
@@ -361,7 +363,8 @@ describe("SidebarPinnedAgentGrid", () => {
       ]);
 
       const gridChildren = Array.from(wrappers[0]!.parentElement!.children);
-      expect(gridChildren[gridChildren.length - 1]?.getAttribute("data-slot")).toBe("pin-agent-tile");
+      expect(gridChildren).toHaveLength(3);
+      expect(container.querySelector('[data-slot="pin-agent-tile"]')).toBeNull();
 
       act(() => {
         vi.advanceTimersByTime(120);
@@ -606,7 +609,7 @@ describe("SidebarPinnedAgentGrid", () => {
 
   it("caps initial picker mounts and stays within a linear work budget for a hundreds-of-agents roster", () => {
     const totalAgents = 300;
-    const pinnedCount = 12;
+    const pinnedCount = 11;
     const largeRoster: Agent[] = Array.from({ length: totalAgents }, (_, index) =>
       makeAgent(`agent-${String(index).padStart(3, "0")}`, `Agent ${String(index).padStart(3, "0")}`, {
         status: index === 0 ? "running" : index === 1 ? "error" : "idle",
@@ -806,5 +809,102 @@ describe("SidebarPinnedAgentGrid", () => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("shows the Add tile only in spot 2 or 3 (never on an empty row for 3n visible agents)", () => {
+    expect(shouldShowPinnedAgentGridAddTile(0, true, 2)).toBe(false);
+    expect(shouldShowPinnedAgentGridAddTile(1, true, 2)).toBe(true);
+    expect(shouldShowPinnedAgentGridAddTile(2, true, 2)).toBe(true);
+    expect(shouldShowPinnedAgentGridAddTile(3, true, 2)).toBe(false);
+    expect(shouldShowPinnedAgentGridAddTile(4, true, 2)).toBe(true);
+    expect(shouldShowPinnedAgentGridAddTile(5, true, 2)).toBe(true);
+    expect(shouldShowPinnedAgentGridAddTile(6, true, 2)).toBe(false);
+    expect(shouldShowPinnedAgentGridAddTile(9, true, 2)).toBe(false);
+    expect(shouldShowPinnedAgentGridAddTile(2, false, 2)).toBe(false);
+    expect(shouldShowPinnedAgentGridAddTile(2, true, 0)).toBe(false);
+
+    const roster = Array.from({ length: 10 }, (_, index) =>
+      makeAgent(`agent-${index}`, `Agent ${index}`),
+    );
+    const available = [makeAgent("agent-extra", "Extra")];
+
+    root = createRoot(container);
+    for (const count of [1, 2, 3, 4, 5, 6, 9]) {
+      const subset = roster.slice(0, count);
+      const pins = subset.map((agent) => agentChatPinKey(COMPANY_ID, agent.id));
+      const items = buildPinnedAgentGridItems(pins, subset, []);
+
+      act(() => {
+        root!.render(
+          <MemoryRouter initialEntries={["/PAP/issues"]}>
+            <TooltipProvider>
+              <SidebarPinnedAgentGrid
+                items={items}
+                availableAgents={available}
+                canPin={true}
+                onPin={vi.fn()}
+                onUnpin={vi.fn()}
+                onReorder={vi.fn()}
+              />
+            </TooltipProvider>
+          </MemoryRouter>,
+        );
+      });
+
+      const addTile = container.querySelector<HTMLButtonElement>('[data-slot="pin-agent-tile"]');
+      if (count % 3 === 0) {
+        expect(addTile, `expected no Add tile for ${count} visible agents`).toBeNull();
+      } else {
+        expect(addTile, `expected Add tile for ${count} visible agents`).not.toBeNull();
+      }
+    }
+  });
+
+  it("renders the Add tile with a dashed cliptoon silhouette and hover-only/focus-visible reveal", () => {
+    const pins = [
+      agentChatPinKey(COMPANY_ID, "agent-codie"),
+      agentChatPinKey(COMPANY_ID, "agent-mayer"),
+    ];
+    const items = buildPinnedAgentGridItems(pins, agents, []);
+
+    root = createRoot(container);
+    act(() => {
+      root!.render(
+        <MemoryRouter initialEntries={["/PAP/issues"]}>
+          <TooltipProvider>
+            <SidebarPinnedAgentGrid
+              items={items}
+              availableAgents={[agents[3]!]}
+              canPin={true}
+              onPin={vi.fn()}
+              onUnpin={vi.fn()}
+              onReorder={vi.fn()}
+            />
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
+    });
+
+    const section = container.querySelector<HTMLElement>('[data-slot="pinned-agent-grid"]')!;
+    expect(section.className).toContain("group/agent-grid");
+
+    const addTile = container.querySelector<HTMLButtonElement>('[data-slot="pin-agent-tile"]')!;
+    expect(addTile).not.toBeNull();
+    expect(addTile.className).toContain("opacity-0");
+    expect(addTile.className).toContain("group-hover/agent-grid:opacity-100");
+    expect(addTile.className).toContain("focus-visible:opacity-100");
+    expect(addTile.className).toContain("data-[state=open]:opacity-100");
+    expect(addTile.className).toContain("pointer-coarse:opacity-100");
+
+    const silhouette = addTile.querySelector<HTMLElement>('[data-slot="pin-agent-tile-silhouette"]')!;
+    expect(silhouette).not.toBeNull();
+    expect(silhouette.className).not.toContain("rounded-xl");
+    expect(silhouette.className).not.toContain("border-dashed");
+
+    const svg = silhouette.querySelector("svg");
+    expect(svg?.getAttribute("viewBox")).toBe("0 0 48 48");
+    const path = svg?.querySelector("path");
+    expect(path?.getAttribute("d")).toBeTruthy();
+    expect(path?.getAttribute("stroke-dasharray")).toBeTruthy();
   });
 });
